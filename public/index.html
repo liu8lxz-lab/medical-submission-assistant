@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>医学论文选刊与投稿辅助工具</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="topbar-copy">
+          <div class="app-kicker">Journal Selection Workspace</div>
+          <h1>医学论文选刊与投稿辅助工具</h1>
+          <p>选刊任务整合、GPT 返回解析、Word/Excel 输出；投稿辅助流程保留在同一工作台。</p>
+        </div>
+        <div class="topbar-status">
+          <span class="status-pill status-pill-primary">选刊默认</span>
+          <span class="status-pill">本地保存最近10条</span>
+        </div>
+      </header>
+
+      <nav class="mode-switch" aria-label="工具切换">
+        <button type="button" id="journal-selection-tab" class="mode-tab active" aria-pressed="true">选刊辅助</button>
+        <button type="button" id="submission-tab" class="mode-tab" aria-pressed="false">投稿辅助</button>
+      </nav>
+
+      <div id="submission-view" class="tool-view" hidden>
+      <section class="workspace-grid">
+        <form id="analyze-form" class="panel">
+          <div class="panel-header">
+            <h2>1. 稿件与期刊指南</h2>
+          </div>
+          <label>
+            <span class="field-title">主文稿 DOCX <span class="badge badge-required">必填</span></span>
+            <input id="manuscript" name="manuscript" type="file" accept=".docx" required />
+          </label>
+          <label>
+            <span class="field-title">期刊名称 <span class="badge badge-required">必填</span></span>
+            <input id="journal" name="journal" type="text" placeholder="例如: The Lancet Oncology" required />
+          </label>
+          <div class="inline-actions">
+            <button type="button" id="candidate-button">生成指南候选入口</button>
+          </div>
+          <div id="candidate-list" class="candidate-list"></div>
+          <fieldset class="source-group" id="guideline-source-group">
+            <legend>Author guidelines 来源 <span class="badge badge-choice">可选辅助</span></legend>
+            <label>
+              <span class="field-title">已确认的 URL <span class="badge badge-choice">任选</span></span>
+              <input id="guideline-url" name="guideline_url" type="url" placeholder="https://..." />
+            </label>
+            <p class="field-note">不填也可以。提示词会要求网页端 AI 自行检索官方 author guidelines；提供后会作为优先来源。</p>
+            <label>
+              <span class="field-title">文本或关键摘录 <span class="badge badge-choice">任选</span></span>
+              <textarea id="guideline-text" name="guideline_text" rows="7"></textarea>
+            </label>
+            <label>
+              <span class="field-title">指南 PDF <span class="badge badge-choice">任选</span></span>
+              <input id="guideline-pdf" name="guideline_pdf" type="file" accept=".pdf" />
+            </label>
+          </fieldset>
+
+          <fieldset class="source-group author-group">
+            <legend>作者信息确认 <span class="badge badge-choice">可选，推荐填写</span></legend>
+            <p class="field-note">用于检查 title page 作者标记，并优先作为 Cover letter 落款依据；不会自动改作者顺序。</p>
+            <p id="author-autofill-status" class="field-note">上传分析后，工具会尝试从 title page 自动抽取作者候选并返显在这里。</p>
+            <div id="author-list" class="author-list"></div>
+            <div class="inline-actions">
+              <button type="button" id="add-author-button">添加作者</button>
+            </div>
+            <label>
+              <span class="field-title">单位列表 <span class="badge badge-choice">可选</span></span>
+              <textarea id="affiliations-input" rows="4" placeholder="1. Department, Institution, City, Country&#10;2. Department, Institution, City, Country"></textarea>
+            </label>
+            <div class="form-grid-two">
+              <label>
+                <span class="field-title">Cover letter 落款作者 <span class="badge badge-choice">可选</span></span>
+                <input id="signoff-author-input" type="text" placeholder="默认使用最后一位通讯作者" />
+              </label>
+              <label>
+                <span class="field-title">落款联系方式 <span class="badge badge-choice">可选</span></span>
+                <input id="signoff-contact-input" type="text" placeholder="Affiliation; Email" />
+              </label>
+            </div>
+            <input id="author-info-json" name="author_info_json" type="hidden" />
+          </fieldset>
+          <button type="submit" class="primary">抽取稿件并生成提示词</button>
+        </form>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>2. 稿件抽取结果</h2>
+          </div>
+          <div id="analysis-summary" class="summary-grid"></div>
+          <p class="muted">去网页端 AI 执行时，建议同时上传同一份 Word 原稿；下方抽取信息只作为辅助。</p>
+          <label>
+            网页端 AI 审查提示词
+            <textarea id="prompt-output" rows="18" readonly></textarea>
+          </label>
+          <div class="inline-actions">
+            <button type="button" id="copy-prompt">复制提示词</button>
+          </div>
+          <label>
+            Cover letter 生成提示词
+            <textarea id="cover-letter-prompt-output" rows="16" readonly></textarea>
+          </label>
+          <div class="inline-actions">
+            <button type="button" id="copy-cover-letter-prompt">复制 Cover letter 提示词</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="panel full-width">
+        <div class="panel-header">
+          <h2>3. 粘贴 AI 审查 JSON</h2>
+        </div>
+        <textarea id="ai-json" rows="12" placeholder='{"issues":[...]}'></textarea>
+        <div class="inline-actions">
+          <button type="button" id="normalize-button">解析建议</button>
+          <span id="parse-status" class="muted"></span>
+        </div>
+        <div id="suggestions"></div>
+      </section>
+
+      <section class="panel full-width">
+        <div class="panel-header">
+          <h2>4. 生成 Word 输出</h2>
+        </div>
+        <p class="muted">
+          输出时会自动应用通用格式：Times New Roman 10 号、1.5 倍行距、行号、页码、正文标题编号、正文首行缩进、摘要不缩进、表格上下边框 1.5 磅和表内 9 号字。
+        </p>
+        <div class="inline-actions">
+          <button type="button" id="generate-button" class="primary">生成 clean 版和批注版</button>
+          <span id="generate-status" class="muted"></span>
+        </div>
+        <div id="downloads" class="downloads"></div>
+      </section>
+      </div>
+
+      <div id="journal-selection-view" class="tool-view">
+        <section class="workspace-grid selection-grid">
+          <form id="selection-form" class="panel selection-form-panel">
+            <div class="panel-header">
+              <div>
+                <span class="section-label">Selection Brief</span>
+                <h2>1. 选刊项目信息</h2>
+              </div>
+            </div>
+            <label>
+              <span class="field-title">项目编号 <span class="badge badge-required">必填</span></span>
+              <input id="selection-project-id" type="text" placeholder="例如: #55" required />
+            </label>
+            <label>
+              <span class="field-title">论文英文题目 <span class="badge badge-required">必填</span></span>
+              <input id="selection-english-title" type="text" placeholder="英文标题" required />
+            </label>
+            <label>
+              <span class="field-title">分值范围/客户要求 <span class="badge badge-required">必填</span></span>
+              <input id="selection-score-requirement" type="text" placeholder="例如: 有影响因子即可、1-2分、≥2分" required />
+            </label>
+            <label>
+              <span class="field-title">既往投稿期刊及状态 <span class="badge badge-required">必填</span></span>
+              <textarea id="selection-previous-submissions" rows="7" placeholder="例如:&#10;已投 A，拒稿；&#10;已投 B，在审；&#10;无" required></textarea>
+            </label>
+            <div class="asset-panel material-manager">
+              <div class="asset-panel-title">选刊材料管理</div>
+              <p class="field-note">上传后会长期替换默认材料；不上传时使用内置默认提示词和期刊池。</p>
+              <div id="selection-assets" class="asset-list"></div>
+              <label>
+                <span class="field-title">上传/替换选刊提示词 DOCX</span>
+                <input id="selection-prompt-upload" type="file" accept=".docx" />
+              </label>
+              <label>
+                <span class="field-title">上传/替换友好期刊池 XLSX/XLSM</span>
+                <input id="selection-pool-upload" type="file" accept=".xlsx,.xlsm" />
+              </label>
+              <div class="inline-actions">
+                <button type="button" id="upload-selection-materials">上传并解析材料</button>
+                <span id="selection-material-status" class="muted"></span>
+              </div>
+            </div>
+            <button type="submit" class="primary primary-wide">生成选刊任务包</button>
+          </form>
+
+          <section class="panel operation-panel">
+            <div class="panel-header">
+              <div>
+                <span class="section-label">Task Console</span>
+                <h2>2. 运行模式</h2>
+              </div>
+            </div>
+            <div class="run-mode-switch" aria-label="选刊运行模式">
+              <button type="button" id="selection-manual-mode" class="run-mode active" aria-pressed="true">手动辅助</button>
+              <button type="button" id="selection-api-mode" class="run-mode" aria-pressed="false">API 自动化</button>
+            </div>
+            <div id="selection-manual-panel">
+              <p class="muted">页面生成任务包后，手动复制完整任务文本到网页端 GPT；再把返回结果粘贴回页面生成 Word。</p>
+              <label>
+                选刊任务文本
+                <textarea id="selection-task-output" rows="18" readonly></textarea>
+              </label>
+              <div class="inline-actions">
+                <button type="button" id="copy-selection-task">复制任务文本</button>
+                <span id="selection-prepare-status" class="muted"></span>
+              </div>
+              <div class="asset-panel">
+                <div class="asset-panel-title">当前材料解析摘要</div>
+                <div id="selection-asset-paths" class="asset-list"></div>
+              </div>
+            </div>
+            <div id="selection-api-panel" hidden>
+              <p class="muted">API key 只用于本次请求，不保存到本地会话。自动模式会把同一份完整任务文本发送到 OpenAI Responses API，不发送附件。</p>
+              <label>
+                OpenAI API key
+                <input id="selection-api-key" type="password" autocomplete="off" placeholder="sk-..." />
+              </label>
+              <label>
+                模型
+                <input id="selection-api-model" type="text" value="gpt-5.5" />
+              </label>
+              <div class="inline-actions">
+                <button type="button" id="run-selection-api" class="primary">调用 API 自动选刊并生成 Word</button>
+                <span id="selection-api-status" class="muted"></span>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="panel full-width result-panel">
+          <div class="panel-header">
+            <div>
+              <span class="section-label">Result Export</span>
+              <h2>3. 结果与 Word / Excel 文档</h2>
+            </div>
+          </div>
+          <div id="selection-manual-result-panel">
+            <textarea id="selection-result-input" rows="14" placeholder="粘贴 GPT 返回的中文选刊建议原文"></textarea>
+          </div>
+          <div class="inline-actions">
+            <button type="button" id="save-selection-result" class="primary">生成选刊结果文档</button>
+            <span id="selection-result-status" class="muted"></span>
+          </div>
+          <div id="selection-result-downloads" class="downloads"></div>
+          <pre id="selection-saved-result" class="result-box" hidden></pre>
+        </section>
+
+        <section class="panel full-width history-panel">
+          <div class="panel-header">
+            <div>
+              <span class="section-label">Recent Tasks</span>
+              <h2>4. 最近10条历史任务</h2>
+            </div>
+            <button type="button" id="refresh-selection-history">刷新</button>
+          </div>
+          <div id="selection-history" class="history-list"></div>
+        </section>
+      </div>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

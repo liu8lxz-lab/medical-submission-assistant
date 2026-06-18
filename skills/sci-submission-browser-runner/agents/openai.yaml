@@ -1,0 +1,7 @@
+interface:
+  display_name: "SCI Browser Runner"
+  short_description: "Run SCI reviews through browser AI"
+  default_prompt: "Use $sci-submission-browser-runner to generate a journal submission review prompt, run it in browser AI after my confirmation, and paste the returned JSON back into the local manuscript tool."
+
+policy:
+  allow_implicit_invocation: true
